@@ -1,0 +1,48 @@
+
+name: Clinical Research Toolkit Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Test demonstration dataset
+        run: |
+          python src/analyse_demo_data.py \
+            --output demo_report.xlsx
+
+      - name: Test CSV import
+        run: |
+          python -c "import pandas as pd; pd.DataFrame({'study_id':['TEST001','TEST002'], 'age_years':[30,45], 'glucose_mmol_l':[12.5,18.2]}).to_csv('test_data.csv', index=False)"
+
+          python src/analyse_demo_data.py \
+            --input test_data.csv \
+            --output csv_report.xlsx
+
+      - name: Verify Excel reports
+        run: |
+          python -c "from pathlib import Path; from openpyxl import load_workbook; files=['demo_report.xlsx','csv_report.xlsx']; [(lambda w: print(f'{f}: {w.sheetnames}'))(load_workbook(f)) for f in files if Path(f).is_file()]"
+          test -s demo_report.xlsx
+          test -s csv_report.xlsx
